@@ -31,8 +31,8 @@ Return JSON only: {"headline":"<=7 words","summary":"<=45 words, what is wrong a
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(500).json({ error: "not configured" });
+  const gKey = process.env.GEMINI_API_KEY, aKey = process.env.ANTHROPIC_API_KEY;
+  if (!gKey && !aKey) return res.status(500).json({ error: "not configured" });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   if (limited(ip)) return res.status(429).json({ error: "slow down" });
   let body = req.body;
@@ -40,14 +40,39 @@ module.exports = async (req, res) => {
   if (!body || typeof body !== "object" || !body.facts) return res.status(400).json({ error: "bad request" });
   const facts = clean(body.facts), lang = body.lang === "hi" ? "hi" : "en", mode = facts.mode;
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 900, messages: [{ role: "user", content: buildPrompt(facts, lang, mode) }] }),
-    });
-    if (!r.ok) return res.status(502).json({ error: "upstream " + r.status });
-    const j = await r.json();
-    const text = (j.content || []).map(c => c.text || "").join("");
+    const prompt = buildPrompt(facts, lang, mode);
+    let text = "";
+    if (gKey) {
+      const cands = [process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-2.5-flash"].filter(Boolean);
+      let lastErr = "";
+      for (const gm of cands) {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1500, responseMimeType: "application/json" } }),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+          if (text) break;
+          lastErr = gm + ": empty";
+        } else {
+          let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch {}
+          lastErr = `${gm} ${r.status} ${msg}`.slice(0, 160);
+          if (r.status === 429 || r.status === 403 || r.status === 401) break;
+        }
+      }
+      if (!text) return res.status(502).json({ error: "upstream", detail: lastErr });
+    } else {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": aKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: MODEL, max_tokens: 900, messages: [{ role: "user", content: prompt }] }),
+      });
+      if (!r.ok) return res.status(502).json({ error: "upstream " + r.status });
+      const j = await r.json();
+      text = (j.content || []).map(c => c.text || "").join("");
+    }
     const m = text.match(/\{[\s\S]*\}/);
     if (!m) return res.status(502).json({ error: "no json" });
     const out = JSON.parse(m[0]);
