@@ -30,9 +30,9 @@ Return JSON only: {"headline":"<=7 words","summary":"<=45 words, what is wrong a
 }
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only", hasGeminiKey: !!process.env.GEMINI_API_KEY, geminiKeyLength: (process.env.GEMINI_API_KEY || "").length, hasAnthropicKey: !!process.env.ANTHROPIC_API_KEY, vercelEnv: process.env.VERCEL_ENV || null, node: process.version });
   const gKey = process.env.GEMINI_API_KEY, aKey = process.env.ANTHROPIC_API_KEY;
-  if (!gKey && !aKey) return res.status(500).json({ error: "not configured" });
+  if (!gKey && !aKey) return res.status(500).json({ error: "not configured", detail: "server cannot see GEMINI_API_KEY (env " + (process.env.VERCEL_ENV || "?") + ")" });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   if (limited(ip)) return res.status(429).json({ error: "slow down" });
   let body = req.body;
