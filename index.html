@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PF Ready: fix your EPF claim before it bounces</title>
+<meta name="description" content="A prototype that checks whether an EPF (provident fund) withdrawal claim is ready to file, or why a returned claim bounced. Enter your records (names, date of birth, UAN, Aadhaar, bank, PAN, exit date) and get a checklist, an ordered fix plan in English or Hindi, an escalation timeline and a draft grievance. Also called EPFO claim rejection helper or PF claim readiness check.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a calm, exact checklist for someone who needs their own money out of PF
+   IDEA a claim file stamped with what is wrong, in the order to fix it
+   PICTURE the label card: verdict stamp, red and green checks, numbered fixes with who does each
+   COLOUR white ground, ink, blue brand; green / amber / red only for check state
+   TYPE Figtree 800 for headings and figures, Figtree for text, Noto Devanagari for Hindi
+   LAYOUT one phone-width column; on wide screens records left, claim file right */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101214);--ink:light-dark(#16181b,#eef0f2);--mute:light-dark(#5b6168,#a3a9b0);--line:light-dark(#e3e5e8,#2a2e33);--panel:light-dark(#f6f7f8,#181b1f);--brand:#2b5cff;--ok:light-dark(#0a7f50,#3ccf8e);--care:light-dark(#a86400,#f2b33d);--stop:light-dark(#c62a21,#ff6b61)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--brand);display:grid;place-items:center}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.lang button{border:0;background:none;padding:8px 14px;min-height:40px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.wrap{max-width:1120px;margin:0 auto;padding:20px max(4vw,16px) 40px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,460px) minmax(0,1fr);align-items:start}.out{position:sticky;top:16px}}
+.intro h1{font-size:clamp(28px,4vw,38px)}
+.intro p{color:var(--mute);margin:8px 0 0}
+.in{display:grid;gap:16px}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg)}
+.card h2{font-size:17px;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+.n{width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;display:inline-grid;place-items:center;flex:none}
+label{display:block;font-size:13.5px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=date],input[type=number],select,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}
+textarea{min-height:84px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cases{display:flex;flex-wrap:wrap;gap:8px}
+.case{min-height:44px;border:1px solid var(--line);border-radius:12px;background:none;padding:6px 12px;cursor:pointer;text-align:left;font-size:14.5px}
+.case[aria-pressed=true]{border:2px solid var(--brand);padding:5px 11px}
+.case small{display:block;color:var(--mute);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:42px;border:1px solid var(--line);border-radius:999px;background:none;padding:6px 14px;cursor:pointer;font-size:14.5px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tabs button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;font-size:14.5px}
+.tabs button[aria-pressed=true]{border-color:var(--ink);font-weight:600}
+.go{min-height:54px;border:0;border-radius:14px;background:var(--brand);color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+.note{font-size:13px;color:var(--mute);margin:0}
+.out{display:grid;gap:16px}
+.label{position:relative;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.label::before{content:"";position:absolute;inset:0 auto 0 0;width:10px;background:var(--v,var(--line))}
+.lab-in{padding:18px 18px 18px 28px}
+.badge{font-weight:800;font-size:clamp(24px,3.4vw,32px);letter-spacing:-.02em;color:var(--v)}
+.pair{font-size:14px;color:var(--mute);margin-top:4px}
+.checks{list-style:none;margin:14px 0 0;padding:0;border-top:1px dashed var(--line)}
+.checks li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.checks small{display:block;color:var(--mute);font-size:13.5px}
+.ico{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800;margin-top:1px}
+.sec{margin-top:16px}
+.sec h3{font-size:15px;margin-bottom:6px}
+.sec ol{margin:0;padding-left:20px}
+.sec li{margin:6px 0}
+.who{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:6px;color:var(--mute);background:var(--bg);white-space:nowrap}
+.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:2px 0 10px 14px;font-size:14.5px}
+.tl li::before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--brand)}
+.tl b{display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;font-size:15px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg textarea{min-height:150px;background:var(--bg)}
+.src{font-size:13px;color:var(--mute);margin-top:12px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.load{display:flex;gap:10px;align-items:center;padding:28px}
+.spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+details{font-size:14px;color:var(--mute)}
+details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;background:var(--panel);padding:10px;border-radius:8px;max-height:220px;overflow:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><span class="mark"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>PF Ready</div>
+  <div class="lang" role="group" aria-label="Plan language"><button id="l-en" aria-pressed="true">English</button><button id="l-hi" aria-pressed="false">हिंदी</button></div>
+</header>
+
+<main class="wrap">
+<section class="in" aria-label="Inputs">
+  <div class="intro">
+    <h1>Fix your PF claim before it bounces</h1>
+    <p>Check your records against what EPFO needs. If a claim already came back, find out why and what to fix first.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">1</span>Start with a demo case</h2>
+    <div class="cases" id="cases"></div>
+    <p class="note" style="margin-top:8px">All people, numbers and records here are fictional. Edit any field below.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span>Your records</h2>
+    <label for="claimType">What are you claiming?</label>
+    <select id="claimType"><option value="final">Full PF withdrawal after leaving a job</option><option value="partial">Part withdrawal (advance)</option><option value="transfer">Transfer to new employer</option></select>
+    <div class="g2">
+      <div><label for="nA">Name on Aadhaar</label><input type="text" id="nA"></div>
+      <div><label for="nU">Name in EPFO (UAN)</label><input type="text" id="nU"></div>
+    </div>
+    <label for="nB">Name on bank account</label><input type="text" id="nB">
+    <div class="g2">
+      <div><label for="dA">Date of birth, Aadhaar</label><input type="date" id="dA"></div>
+      <div><label for="dU">Date of birth, EPFO</label><input type="date" id="dU"></div>
+    </div>
+    <div class="g2">
+      <div><label for="exitD">Last working day</label><input type="date" id="exitD"></div>
+      <div><label for="svc">Years of service</label><input type="number" id="svc" min="0" max="45" step="0.5"></div>
+    </div>
+    <label style="margin-top:14px">Tick what is true for you</label>
+    <div class="chips" id="flags" role="group" aria-label="Status flags"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span>Where are you?</h2>
+    <div class="tabs" role="group" aria-label="Mode"><button id="m-pre" aria-pressed="true">Before I file</button><button id="m-ret" aria-pressed="false">My claim came back</button></div>
+    <div id="retBox" hidden>
+      <label for="remark">What did the status or SMS say? (paste, Hindi or English)</label>
+      <textarea id="remark" placeholder="e.g. Claim returned: KYC mismatch, name differs between UAN and Aadhaar"></textarea>
+      <div class="chips" id="remarks" style="margin-top:8px"></div>
+      <label for="claimDate">Date you filed the claim</label><input type="date" id="claimDate">
+    </div>
+  </div>
+
+  <button class="go" id="go">Check my claim</button>
+  <p class="note">Prototype. Not legal or official EPFO advice. Always confirm on the EPFO member portal.</p>
+</section>
+
+<section class="out" aria-live="polite">
+  <div class="label" id="result"><div class="empty">Pick a demo case and tap <b>Check my claim</b>.</div></div>
+  <details><summary>PM view: events this session</summary><pre id="log">No events yet.</pre></details>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>d.toISOString().slice(0,10);
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+const FLAGS=[["uan","UAN is activated"],["aad","Aadhaar is linked in EPFO"],["mob","My mobile is linked to Aadhaar"],["bank","Bank account is verified in EPFO"],["ifsc","IFSC code is correct"],["pan","PAN is linked in EPFO"],["exit","Exit date is marked in EPFO"],["multi","I have more than one UAN"]];
+const CASES=[
+ {id:"meera",name:"Meera, 29",sub:"Name and exit date problems",claimType:"final",nA:"Meera K Nair",nU:"Meera Nair",nB:"MEERA NAIR",dA:"1996-04-12",dU:"1996-04-12",exitD:ago(95),svc:3.5,on:["uan","aad","mob","bank","ifsc","pan"],mode:"ret",remark:"Claim returned. Name mismatch between UAN and Aadhaar. Date of exit not updated.",claimDate:ago(9)},
+ {id:"arjun",name:"Arjun, 34",sub:"Too soon, PAN missing",claimType:"final",nA:"Arjun Rao",nU:"Arjun Rao",nB:"ARJUN RAO",dA:"1991-09-03",dU:"1991-09-03",exitD:ago(31),svc:3,on:["uan","aad","mob","bank","ifsc","exit"],mode:"pre",remark:"",claimDate:ago(0)},
+ {id:"ready",name:"Priya, 41",sub:"Everything matches",claimType:"final",nA:"Priya Sharma",nU:"Priya Sharma",nB:"PRIYA SHARMA",dA:"1985-01-20",dU:"1985-01-20",exitD:ago(400),svc:6,on:["uan","aad","mob","bank","ifsc","pan","exit"],mode:"pre",remark:"",claimDate:ago(0)}
+];
+const REMARKS=["KYC not approved","Date of birth mismatch","Bank account details do not match","Date of exit not updated by employer","Claim rejected: ineligible for this withdrawal"];
+const st={on:new Set(),mode:"pre",lang:"en",ev:[],last:null,caseId:null};
+const log=(e,d)=>{st.ev.push({t:new Date().toLocaleTimeString(),event:e,...d});$("#log").textContent=st.ev.map(x=>JSON.stringify(x)).join("\n")};
+
+function renderCases(){$("#cases").innerHTML=CASES.map(c=>`<button class="case" data-id="${c.id}" aria-pressed="${st.caseId===c.id}"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></button>`).join("");document.querySelectorAll(".case").forEach(b=>b.onclick=()=>loadCase(b.dataset.id))}
+function renderFlags(){$("#flags").innerHTML=FLAGS.map(([k,t])=>`<button class="chip" data-k="${k}" aria-pressed="${st.on.has(k)}">${esc(t)}</button>`).join("");document.querySelectorAll("#flags .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k;st.on.has(k)?st.on.delete(k):st.on.add(k);renderFlags()})}
+function renderRemarks(){$("#remarks").innerHTML=REMARKS.map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("");document.querySelectorAll("#remarks .chip").forEach(b=>b.onclick=()=>{$("#remark").value=b.dataset.r})}
+function setMode(m){st.mode=m;$("#m-pre").setAttribute("aria-pressed",m==="pre");$("#m-ret").setAttribute("aria-pressed",m==="ret");$("#retBox").hidden=m!=="ret"}
+function loadCase(id){const c=CASES.find(x=>x.id===id);st.caseId=id;$("#claimType").value=c.claimType;$("#nA").value=c.nA;$("#nU").value=c.nU;$("#nB").value=c.nB;$("#dA").value=c.dA;$("#dU").value=c.dU;$("#exitD").value=c.exitD;$("#svc").value=c.svc;st.on=new Set(c.on);$("#remark").value=c.remark;$("#claimDate").value=c.claimDate;setMode(c.mode);renderCases();renderFlags();log("case_loaded",{case:id})}
+
+// ---------- deterministic rule engine: the AI may explain and order, never drop a failed check ----------
+const norm=s=>String(s||"").toLowerCase().replace(/[^a-z\s]/g," ").replace(/\s+/g," ").trim();
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function nameKind(a,b){
+  if(!a||!b)return"missing";
+  if(a===b)return"exact";
+  const na=norm(a),nb=norm(b);
+  if(na===nb)return"case";
+  const ta=na.split(" "),tb=nb.split(" ");
+  if([...ta].sort().join(" ")===[...tb].sort().join(" "))return"format";
+  const fa=ta.filter(t=>t.length>1),fb=tb.filter(t=>t.length>1);
+  if(fa.join(" ")===fb.join(" "))return"initial";
+  if(lev(fa.join(""),fb.join(""))<=2)return"spelling";
+  return"different";
+}
+const KIND_TXT={exact:"Same",case:"Same, only capital letters differ",format:"Same, only case or order differs",initial:"An initial or middle name is missing on one side",spelling:"Spelling differs",different:"Different names",missing:"Missing"};
+function rules(rec){
+  const f=rec.on,checks=[],today=new Date();
+  const add=(id,label,status,detail,fix,who)=>checks.push({id,label,status,detail,fix,who});
+  add("uan","UAN activated with a working mobile",f.has("uan")?"pass":"fail",f.has("uan")?"Active":"UAN not activated","Activate your UAN on the EPFO member portal using the mobile you still have.","you");
+  add("aad","Aadhaar linked in EPFO",f.has("aad")?"pass":"fail",f.has("aad")?"Linked":"Not linked","Add and verify your Aadhaar under Manage, then KYC on the member portal.","you");
+  add("mob","Mobile linked to Aadhaar (for the OTP)",f.has("mob")?"pass":"fail",f.has("mob")?"Linked":"The claim OTP goes to the Aadhaar-linked mobile","Update your mobile in Aadhaar (UIDAI) first. You can't finish the claim OTP without it.","you");
+  const bankOk=f.has("bank")&&f.has("ifsc");
+  add("bank","Bank account verified, correct IFSC",bankOk?"pass":"fail",!f.has("bank")?"Bank account not verified in EPFO":!f.has("ifsc")?"IFSC code does not match":"Verified","Add the bank account and IFSC under Manage, then KYC, and wait for verification before claiming.","you");
+  if(rec.claimType==="final"&&rec.svc<5)add("pan","PAN linked (service under 5 years)",f.has("pan")?"pass":"fail",f.has("pan")?"Linked":"Required for full settlement with under 5 years of service","Add your PAN under Manage, then KYC.","you");
+  const k1=nameKind(rec.nA,rec.nU),bad1=["initial","spelling","different"].includes(k1);
+  add("name","Name matches between Aadhaar and EPFO",bad1?"fail":k1==="format"?"warn":"pass",KIND_TXT[k1]||"","File a Joint Declaration on the member portal to correct the name in EPFO.","you");
+  const k2=nameKind(rec.nB,rec.nU),bad2=["initial","spelling","different"].includes(k2);
+  add("bankname","Name on bank account matches EPFO",bad2?"fail":k2==="format"?"warn":"pass",KIND_TXT[k2]||"","Ask your bank to correct the name on the account, or correct the EPFO name by Joint Declaration, so both match.","bank");
+  const dobOk=rec.dA&&rec.dU&&rec.dA===rec.dU;
+  add("dob","Date of birth matches",dobOk?"pass":"fail",dobOk?"Matches":`Aadhaar ${rec.dA||"?"} vs EPFO ${rec.dU||"?"}`,"File a Joint Declaration to correct the date of birth in EPFO, with the supporting document.","you");
+  if(rec.claimType==="final"){
+    add("exit","Exit date marked",f.has("exit")?"pass":"fail",f.has("exit")?"Marked":"Full withdrawal can't be filed without an exit date","Mark your last working day yourself under Manage, then Mark Exit. You don't need the employer for this.","you");
+    const days=rec.exitD?Math.floor((today-new Date(rec.exitD))/864e5):null;
+    const w=days===null?"warn":days<60?"fail":days<365?"warn":"pass";
+    add("wait","Time since leaving the job",w,days===null?"No exit date":`${days} days since your last working day`,
+      days!==null&&days<60?"Under 2 months since leaving. A full withdrawal is not possible yet under either rule. A part withdrawal may be possible.":"Rule is in transition: check the current waiting period on the EPFO site before filing.","none");
+  }
+  if(f.has("multi"))add("multi","Single UAN",  "warn","More than one UAN","Merge or transfer old accounts into one UAN first. Multiple UANs often stall claims.","you");
+  if(rec.svc>=9.5)add("eps","Pension route",  "warn","Service of 9.5 years or more","With long service the pension route (Form 10D) may apply instead of a full withdrawal. Check eligibility before filing.","you");
+  const fails=checks.filter(c=>c.status==="fail"),warns=checks.filter(c=>c.status==="warn");
+  const notYet=checks.some(c=>c.id==="wait"&&c.status==="fail");
+  const tier=notYet?"notyet":fails.length?"fix":warns.length?"check":"ready";
+  return {checks,tier,fails,warns};
+}
+const CAUSES=[[/kyc|केवाईसी|aadhaar (not|un)|आधार.*(नहीं|लिंक)/i,"aad"],[/name|नाम/i,"name"],[/date of birth|dob|जन्म/i,"dob"],[/exit|last working|निकास/i,"exit"],[/bank|ifsc|account|बैंक/i,"bank"],[/pan\b|पैन/i,"pan"],[/uan.*(inactive|not activ)|activate/i,"uan"],[/mobile|otp|मोबाइल/i,"mob"],[/not eligible|ineligible|service|pension|10d/i,"eps"]];
+function remarkCauses(t){const out=[];CAUSES.forEach(([re,id])=>{if(re.test(t||"")&&!out.includes(id))out.push(id)});return out}
+const ORDER=["uan","mob","aad","bank","bankname","pan","name","dob","multi","exit","wait","eps"];
+const TIERS={ready:{en:"Ready to file",hi:"फाइल करने के लिए तैयार",c:"var(--ok)"},check:{en:"Almost ready",hi:"लगभग तैयार",c:"var(--care)"},fix:{en:"Fix these first",hi:"पहले इन्हें ठीक करें",c:"var(--care)"},notyet:{en:"Not eligible yet",hi:"अभी पात्र नहीं",c:"var(--stop)"}};
+const WHO={none:"",you:"You",bank:"Your bank",employer:"Employer",epfo:"EPFO"};
+
+function timeline(claimDate){
+  if(!claimDate)return[];
+  const d0=new Date(claimDate),add=n=>{const d=new Date(d0);d.setDate(d.getDate()+n);return d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})};
+  return[{t:`${add(20)}`,x:"EPFO's own target to settle a complete claim is 20 days."},{t:`${add(27)}`,x:"If it is still stuck, file on EPFiGMS (epfigms.gov.in). EPFO's charter allows 7 working days for a grievance."},{t:`${add(40)}`,x:"No resolution: escalate to CPGRAMS (pgportal.gov.in), then an RTI to get the written reason."}];
+}
+function fallbackPlan(rec,r,causes){
+  const hi=st.lang==="hi";
+  const fixes=ORDER.map(id=>r.checks.find(c=>c.id===id&&(c.status==="fail"||c.status==="warn"))).filter(Boolean);
+  const steps=fixes.map(c=>({do:c.fix,who:c.who,covers:[c.id]}));
+  const headline={ready:"No mismatches found",check:"Worth a quick look",fix:"Mismatches that cause returns",notyet:"Prepare now, file when eligible"}[r.tier];
+  const summary=r.tier==="ready"?"Your records match what EPFO checks. File the claim, then keep the claim ID and acknowledgement.":r.tier==="notyet"?"You haven't met the unemployment period for a full withdrawal yet. Fix the other items now so you can file the day you qualify.":`Fix ${r.fails.length||r.warns.length} item${(r.fails.length||r.warns.length)>1?"s":""} before you file, in the order below. Most returned claims are caused by exactly these mismatches.`;
+  return {headline,summary,steps,grievance:""};
+}
+async function aiPlan(rec,r,causes,remark){
+  const facts={claimType:rec.claimType,failingChecks:r.fails.map(c=>({id:c.id,problem:c.detail,fixHint:c.fix})),warnings:r.warns.map(c=>({id:c.id,problem:c.detail,fixHint:c.fix})),remarkText:remark||"",causesInRemark:causes,mode:st.mode,tier:r.tier};
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),25000);
+  try{
+    const res=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({facts,lang:st.lang,mode:st.mode}),signal:ctl.signal});
+    if(!res.ok)throw new Error("api "+res.status);
+    const out=await res.json();
+    if(!out||!Array.isArray(out.steps))throw new Error("bad");
+    return out;
+  }finally{clearTimeout(t)}
+}
+function mergePlan(r,ai,fb){
+  if(!ai)return fb;
+  const need=[...r.fails,...r.warns.filter(c=>c.id!=="wait")].map(c=>c.id);
+  const covered=new Set(ai.steps.flatMap(s=>s.covers||[]));
+  const steps=[...ai.steps];
+  need.forEach(id=>{if(!covered.has(id)){const s=fb.steps.find(x=>x.covers.includes(id));if(s)steps.push(s)}});
+  return {headline:ai.headline||fb.headline,summary:ai.summary||fb.summary,steps,grievance:ai.grievance||""};
+}
+function grievanceTemplate(rec,causes,remark){
+  return `To: Regional PF Commissioner (via EPFiGMS)
+Subject: Claim returned without a fixable reason - UAN [UAN], Claim ID [CLAIM ID]
+
+I filed a ${rec.claimType==="final"?"full withdrawal":rec.claimType==="partial"?"part withdrawal":"transfer"} claim on [DATE FILED]. It was returned with the remark: "${remark||"[REMARK]"}".
+${causes.length?"I have checked my KYC and personal details against the member portal and corrected: "+causes.join(", ")+".":"I have checked my KYC and personal details on the member portal."} Please reprocess the claim or state the specific record that does not match, so I can correct it.
+
+Attached: claim acknowledgement, KYC screenshots, remark screenshot.
+[NAME], [MOBILE]`;
+}
+
+async function run(){
+  const rec={claimType:$("#claimType").value,nA:$("#nA").value.trim(),nU:$("#nU").value.trim(),nB:$("#nB").value.trim(),dA:$("#dA").value,dU:$("#dU").value,exitD:$("#exitD").value,svc:parseFloat($("#svc").value||"0"),on:st.on};
+  const remark=st.mode==="ret"?$("#remark").value.trim():"";const claimDate=st.mode==="ret"?$("#claimDate").value:"";
+  const go=$("#go");go.disabled=true;
+  $("#result").innerHTML=`<div class="load"><div class="spin"></div><span>Comparing your records with EPFO's checks…</span></div>`;
+  try{
+    const r=rules(rec),causes=st.mode==="ret"?remarkCauses(remark):[];
+    log("records_checked",{tier:r.tier,fails:r.fails.map(c=>c.id),mode:st.mode});
+    if(st.mode==="ret")log("remark_parsed",{causes});
+    const fb=fallbackPlan(rec,r,causes);let ai=null,note="";
+    try{ai=await aiPlan(rec,r,causes,remark)}catch(e){note="AI response failed, showing the rule-based plan."}
+    const plan=mergePlan(r,ai,fb);
+    st.last={tier:r.tier,fails:r.fails.length};
+    log("plan_shown",{tier:r.tier,steps:plan.steps.length,ai:!!ai,lang:st.lang});
+    draw(rec,r,causes,remark,claimDate,plan,ai?"":note||"AI is unavailable right now, so the rule-based plan is shown.");
+  }catch(e){$("#result").innerHTML=`<div class="empty">Something went wrong. Check the fields and try again.</div>`}
+  go.disabled=false;
+}
+function draw(rec,r,causes,remark,claimDate,plan,note){
+  const t=TIERS[r.tier];$("#result").style.setProperty("--v",t.c);
+  const hi=st.lang==="hi";
+  const ico=s=>s==="pass"?`<span class="ico" style="background:var(--ok)">✓</span>`:s==="warn"?`<span class="ico" style="background:var(--care)">!</span>`:`<span class="ico" style="background:var(--stop)">✕</span>`;
+  const mismatch=causes.filter(id=>!r.fails.some(c=>c.id===id)&&!r.warns.some(c=>c.id===id));
+  const tl=timeline(claimDate);
+  const gr=st.mode==="ret"?(plan.grievance||grievanceTemplate(rec,causes,remark)):"";
+  $("#result").innerHTML=`<div class="lab-in">
+    <div class="badge">${esc(hi?t.hi:t.en)}</div>
+    <div class="pair">${esc(plan.headline||"")}</div>
+    <p style="margin:10px 0 0">${esc(plan.summary||"")}</p>
+    <ul class="checks">${r.checks.map(c=>`<li>${ico(c.status)}<span>${esc(c.label)}<small>${esc(c.detail)}</small></span></li>`).join("")}</ul>
+    ${plan.steps.length?`<div class="sec"><h3>${hi?"इस क्रम में ठीक करें":"Fix in this order"}</h3><ol>${plan.steps.map(s=>`<li>${esc(s.do)}${WHO[s.who]===""?"":`<span class="who">${esc(WHO[s.who]||s.who||"You")}</span>`}</li>`).join("")}</ol></div>`:""}
+    ${mismatch.length?`<div class="sec"><h3>Your remark mentions more</h3><p style="margin:0;font-size:15px">The remark also points to <b>${esc(mismatch.map(m=>(r.checks.find(c=>c.id===m)||{}).label||m).join("; "))}</b>, which looks fine in what you entered. Open the member portal and compare that item with your documents, because EPFO's record may differ from your entry.</p></div>`:""}
+    ${tl.length?`<div class="sec"><h3>${hi?"अटके तो":"If it stays stuck"}</h3><ul class="tl">${tl.map(x=>`<li><b>${esc(x.t)}</b>${esc(x.x)}</li>`).join("")}</ul></div>`:""}
+    ${gr?`<div class="sec msg"><h3>Draft grievance</h3><textarea id="gr" aria-label="Draft grievance">${esc(gr)}</textarea><div class="row"><button class="btn pri" id="copy">Copy</button></div></div>`:""}
+    <p class="src">Rules checked against EPFO FAQs and news on 10 Dec 2026. The full-withdrawal waiting period is changing: the scheme text still shows 12 months, and a 2-month rule was approved on 19 Nov but reportedly isn't notified. Confirm on epfindia.gov.in. ${esc(note)}</p></div>`;
+  const c=$("#copy");if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText($("#gr").value);c.textContent="Copied";log("grievance_copied",{})}catch(e){$("#gr").select();c.textContent="Select and copy"}};
+}
+
+$("#m-pre").onclick=()=>setMode("pre");$("#m-ret").onclick=()=>setMode("ret");
+$("#l-en").onclick=()=>{st.lang="en";$("#l-en").setAttribute("aria-pressed",true);$("#l-hi").setAttribute("aria-pressed",false)};
+$("#l-hi").onclick=()=>{st.lang="hi";$("#l-hi").setAttribute("aria-pressed",true);$("#l-en").setAttribute("aria-pressed",false)};
+$("#go").onclick=run;
+renderRemarks();loadCase("meera");
+}
+</script>
+</body>
+</html>
