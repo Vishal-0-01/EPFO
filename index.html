@@ -218,19 +218,30 @@ const CAUSES=[[/kyc|केवाईसी|aadhaar (not|un)|आधार.*(नह
 function remarkCauses(t){const out=[];CAUSES.forEach(([re,id])=>{if(re.test(t||"")&&!out.includes(id))out.push(id)});return out}
 const ORDER=["uan","mob","aad","bank","bankname","pan","name","dob","multi","exit","wait","eps"];
 const TIERS={ready:{en:"Ready to file",hi:"फाइल करने के लिए तैयार",c:"var(--ok)"},check:{en:"Almost ready",hi:"लगभग तैयार",c:"var(--care)"},fix:{en:"Fix these first",hi:"पहले इन्हें ठीक करें",c:"var(--care)"},notyet:{en:"Not eligible yet",hi:"अभी पात्र नहीं",c:"var(--stop)"}};
+const HI={
+ label:{uan:"UAN चालू है और मोबाइल काम कर रहा है",aad:"EPFO में आधार लिंक है",mob:"आधार से मोबाइल लिंक है (OTP के लिए)",bank:"बैंक खाता सत्यापित, IFSC सही",pan:"PAN लिंक है (5 साल से कम सेवा)",name:"आधार और EPFO में नाम मेल खाता है",bankname:"बैंक खाते का नाम EPFO से मेल खाता है",dob:"जन्म तिथि मेल खाती है",exit:"निकास तिथि दर्ज है",wait:"नौकरी छोड़े हुए समय",multi:"एक ही UAN",eps:"पेंशन का रास्ता"},
+ fix:{uan:"मेंबर पोर्टल पर अपना UAN चालू करें, उस मोबाइल से जो आपके पास है।",aad:"पोर्टल पर Manage > KYC में आधार जोड़ें और सत्यापित करें।",mob:"पहले UIDAI में आधार से अपना मोबाइल अपडेट करें। इसके बिना क्लेम का OTP नहीं आएगा।",bank:"Manage > KYC में बैंक खाता और IFSC जोड़ें और सत्यापन का इंतज़ार करें।",pan:"Manage > KYC में अपना PAN जोड़ें।",name:"मेंबर पोर्टल पर Joint Declaration भरकर EPFO में नाम सुधारें।",bankname:"बैंक से खाते का नाम ठीक करवाएँ, या Joint Declaration से EPFO का नाम ठीक करें, ताकि दोनों मेल खाएँ।",dob:"सहायक दस्तावेज़ के साथ Joint Declaration भरकर EPFO में जन्म तिथि सुधारें।",exit:"Manage > Mark Exit में अपना आखिरी कार्य दिवस खुद दर्ज करें। नियोक्ता की ज़रूरत नहीं।",wait:"नियम बदल रहे हैं: फाइल करने से पहले EPFO साइट पर मौजूदा प्रतीक्षा अवधि देखें।",multi:"फाइल करने से पहले पुराने खाते एक UAN में मिलाएँ या ट्रांसफर करें।",eps:"लंबी सेवा में पेंशन (Form 10D) लागू हो सकती है। फाइल करने से पहले पात्रता जांचें।"},
+ det:{"Active":"चालू","Linked":"लिंक है","Verified":"सत्यापित","Matches":"मेल खाती है","Marked":"दर्ज है","Same":"समान","Same, only capital letters differ":"समान, सिर्फ़ कैपिटल अक्षर अलग","An initial or middle name is missing on one side":"एक तरफ़ इनिशियल या मध्य नाम नहीं है","UAN not activated":"UAN चालू नहीं है","Not linked":"लिंक नहीं है","Bank account not verified in EPFO":"बैंक खाता EPFO में सत्यापित नहीं है","IFSC code does not match":"IFSC कोड मेल नहीं खाता","Full withdrawal can't be filed without an exit date":"निकास तिथि के बिना पूरा विड्रॉल फाइल नहीं हो सकता","The claim OTP goes to the Aadhaar-linked mobile":"क्लेम का OTP आधार से जुड़े मोबाइल पर आता है","Required for full settlement with under 5 years of service":"5 साल से कम सेवा में पूरे सेटलमेंट के लिए ज़रूरी","Spelling differs":"वर्तनी अलग है","Different names":"नाम अलग हैं","Same, only order differs":"समान, सिर्फ़ क्रम अलग","Same, only case or order differs":"समान, सिर्फ़ अक्षर या क्रम अलग"},
+ head:{ready:"कोई मिसमैच नहीं मिला",check:"एक बार देख लें",fix:"वे मिसमैच जिनसे क्लेम लौटते हैं",notyet:"अभी तैयारी करें, पात्र होने पर फाइल करें"},
+ sum:{ready:"आपके रिकॉर्ड EPFO की जाँच से मेल खाते हैं। क्लेम फाइल करें और क्लेम ID व पावती सँभालकर रखें।",notyet:"पूरे विड्रॉल के लिए बेरोज़गारी की अवधि अभी पूरी नहीं हुई। बाकी चीज़ें अभी ठीक करें ताकि पात्र होते ही फाइल कर सकें।"},
+ tl:["EPFO का अपना लक्ष्य है कि पूरा क्लेम 20 दिन में निपटे।","अब भी अटका हो तो EPFiGMS (epfigms.gov.in) पर शिकायत दर्ज करें। EPFO के चार्टर में शिकायत के लिए 7 कार्य दिवस हैं।","हल न हो तो CPGRAMS (pgportal.gov.in) पर बढ़ाएँ, फिर लिखित कारण के लिए RTI डालें।"],
+ foot:"नियम 10 दिसंबर 2026 को EPFO FAQ और खबरों से जाँचे गए। पूरे विड्रॉल की प्रतीक्षा अवधि बदल रही है: स्कीम में अभी 12 महीने हैं, और 2 महीने का नियम 19 नवंबर को मंज़ूर हुआ पर अभी अधिसूचित नहीं है। epfindia.gov.in पर पुष्टि करें।"
+};
 const WHO={none:"",you:"You",bank:"Your bank",employer:"Employer",epfo:"EPFO"};
 
 function timeline(claimDate){
+  const hi=st.lang==="hi";
   if(!claimDate)return[];
   const d0=new Date(claimDate),add=n=>{const d=new Date(d0);d.setDate(d.getDate()+n);return d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})};
-  return[{t:`${add(20)}`,x:"EPFO's own target to settle a complete claim is 20 days."},{t:`${add(27)}`,x:"If it is still stuck, file on EPFiGMS (epfigms.gov.in). EPFO's charter allows 7 working days for a grievance."},{t:`${add(40)}`,x:"No resolution: escalate to CPGRAMS (pgportal.gov.in), then an RTI to get the written reason."}];
+  const en=["EPFO's own target to settle a complete claim is 20 days.","If it is still stuck, file on EPFiGMS (epfigms.gov.in). EPFO's charter allows 7 working days for a grievance.","No resolution: escalate to CPGRAMS (pgportal.gov.in), then an RTI to get the written reason."];const tx=hi?HI.tl:en;return[{t:add(20),x:tx[0]},{t:add(27),x:tx[1]},{t:add(40),x:tx[2]}];
 }
 function fallbackPlan(rec,r,causes){
   const hi=st.lang==="hi";
   const fixes=ORDER.map(id=>r.checks.find(c=>c.id===id&&(c.status==="fail"||c.status==="warn"))).filter(Boolean);
-  const steps=fixes.map(c=>({do:c.fix,who:c.who,covers:[c.id]}));
-  const headline={ready:"No mismatches found",check:"Worth a quick look",fix:"Mismatches that cause returns",notyet:"Prepare now, file when eligible"}[r.tier];
-  const summary=r.tier==="ready"?"Your records match what EPFO checks. File the claim, then keep the claim ID and acknowledgement.":r.tier==="notyet"?"You haven't met the unemployment period for a full withdrawal yet. Fix the other items now so you can file the day you qualify.":`Fix ${r.fails.length||r.warns.length} item${(r.fails.length||r.warns.length)>1?"s":""} before you file, in the order below. Most returned claims are caused by exactly these mismatches.`;
+  const steps=fixes.map(c=>({do:hi?(HI.fix[c.id]||c.fix):c.fix,who:c.id==="wait"?"none":c.who,covers:[c.id]}));
+  const n=r.fails.length||r.warns.length;
+  const headline=hi?HI.head[r.tier]:{ready:"No mismatches found",check:"Worth a quick look",fix:"Mismatches that cause returns",notyet:"Prepare now, file when eligible"}[r.tier];
+  const summary=hi?(HI.sum[r.tier]||`फाइल करने से पहले ${n} चीज़ें नीचे के क्रम में ठीक करें। ज़्यादातर लौटाए गए क्लेम इन्हीं मिसमैच से होते हैं।`):(r.tier==="ready"?"Your records match what EPFO checks. File the claim, then keep the claim ID and acknowledgement.":r.tier==="notyet"?"You haven't met the unemployment period for a full withdrawal yet. Fix the other items now so you can file the day you qualify.":`Fix ${n} item${n>1?"s":""} before you file, in the order below. Most returned claims are caused by exactly these mismatches.`);
   return {headline,summary,steps,grievance:""};
 }
 async function aiPlan(rec,r,causes,remark){
@@ -238,7 +249,7 @@ async function aiPlan(rec,r,causes,remark){
   const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),25000);
   try{
     const res=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({facts,lang:st.lang,mode:st.mode}),signal:ctl.signal});
-    if(!res.ok)throw new Error("api "+res.status);
+    if(!res.ok){let d="";try{d=(await res.json()).detail||""}catch(_){}throw new Error("api "+res.status+(d?": "+d:""))}
     const out=await res.json();
     if(!out||!Array.isArray(out.steps))throw new Error("bad");
     return out;
@@ -273,7 +284,7 @@ async function run(){
     log("records_checked",{tier:r.tier,fails:r.fails.map(c=>c.id),mode:st.mode});
     if(st.mode==="ret")log("remark_parsed",{causes});
     const fb=fallbackPlan(rec,r,causes);let ai=null,note="";
-    try{ai=await aiPlan(rec,r,causes,remark)}catch(e){note="AI response failed, showing the rule-based plan."}
+    try{ai=await aiPlan(rec,r,causes,remark)}catch(e){note=(st.lang==="hi"?"AI उपलब्ध नहीं है, नियम-आधारित योजना दिखाई गई। ":"AI response failed, showing the rule-based plan. ")+"("+esc(String(e.message||e)).slice(0,120)+")"}
     const plan=mergePlan(r,ai,fb);
     st.last={tier:r.tier,fails:r.fails.length};
     log("plan_shown",{tier:r.tier,steps:plan.steps.length,ai:!!ai,lang:st.lang});
@@ -292,18 +303,18 @@ function draw(rec,r,causes,remark,claimDate,plan,note){
     <div class="badge">${esc(hi?t.hi:t.en)}</div>
     <div class="pair">${esc(plan.headline||"")}</div>
     <p style="margin:10px 0 0">${esc(plan.summary||"")}</p>
-    <ul class="checks">${r.checks.map(c=>`<li>${ico(c.status)}<span>${esc(c.label)}<small>${esc(c.detail)}</small></span></li>`).join("")}</ul>
-    ${plan.steps.length?`<div class="sec"><h3>${hi?"इस क्रम में ठीक करें":"Fix in this order"}</h3><ol>${plan.steps.map(s=>`<li>${esc(s.do)}${WHO[s.who]===""?"":`<span class="who">${esc(WHO[s.who]||s.who||"You")}</span>`}</li>`).join("")}</ol></div>`:""}
+    <ul class="checks">${r.checks.map(c=>`<li>${ico(c.status)}<span>${esc(hi?(HI.label[c.id]||c.label):c.label)}<small>${esc(hi?(HI.det[c.detail]||c.detail.replace(/^(\d+) days since your last working day$/,"आखिरी कार्य दिवस को $1 दिन हो चुके")):c.detail)}</small></span></li>`).join("")}</ul>
+    ${plan.steps.length?`<div class="sec"><h3>${hi?"इस क्रम में ठीक करें":"Fix in this order"}</h3><ol>${plan.steps.map(s=>`<li>${esc(s.do)}${WHO[s.who]===""?"":`<span class="who">${esc(hi&&s.who==="you"?"आप":hi&&s.who==="bank"?"आपका बैंक":WHO[s.who]||s.who||"You")}</span>`}</li>`).join("")}</ol></div>`:""}
     ${mismatch.length?`<div class="sec"><h3>Your remark mentions more</h3><p style="margin:0;font-size:15px">The remark also points to <b>${esc(mismatch.map(m=>(r.checks.find(c=>c.id===m)||{}).label||m).join("; "))}</b>, which looks fine in what you entered. Open the member portal and compare that item with your documents, because EPFO's record may differ from your entry.</p></div>`:""}
     ${tl.length?`<div class="sec"><h3>${hi?"अटके तो":"If it stays stuck"}</h3><ul class="tl">${tl.map(x=>`<li><b>${esc(x.t)}</b>${esc(x.x)}</li>`).join("")}</ul></div>`:""}
     ${gr?`<div class="sec msg"><h3>Draft grievance</h3><textarea id="gr" aria-label="Draft grievance">${esc(gr)}</textarea><div class="row"><button class="btn pri" id="copy">Copy</button></div></div>`:""}
-    <p class="src">Rules checked against EPFO FAQs and news on 10 Dec 2026. The full-withdrawal waiting period is changing: the scheme text still shows 12 months, and a 2-month rule was approved on 19 Nov but reportedly isn't notified. Confirm on epfindia.gov.in. ${esc(note)}</p></div>`;
+    <p class="src">${esc(hi?HI.foot:"Rules checked against EPFO FAQs and news on 10 Dec 2026. The full-withdrawal waiting period is changing: the scheme text still shows 12 months, and a 2-month rule was approved on 19 Nov but reportedly isn't notified. Confirm on epfindia.gov.in.")} ${esc(note)}</p></div>`;
   const c=$("#copy");if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText($("#gr").value);c.textContent="Copied";log("grievance_copied",{})}catch(e){$("#gr").select();c.textContent="Select and copy"}};
 }
 
 $("#m-pre").onclick=()=>setMode("pre");$("#m-ret").onclick=()=>setMode("ret");
-$("#l-en").onclick=()=>{st.lang="en";$("#l-en").setAttribute("aria-pressed",true);$("#l-hi").setAttribute("aria-pressed",false)};
-$("#l-hi").onclick=()=>{st.lang="hi";$("#l-hi").setAttribute("aria-pressed",true);$("#l-en").setAttribute("aria-pressed",false)};
+$("#l-en").onclick=()=>{st.lang="en";$("#l-en").setAttribute("aria-pressed",true);$("#l-hi").setAttribute("aria-pressed",false);if(st.last)run()};
+$("#l-hi").onclick=()=>{st.lang="hi";$("#l-hi").setAttribute("aria-pressed",true);$("#l-en").setAttribute("aria-pressed",false);if(st.last)run()};
 $("#go").onclick=run;
 renderRemarks();loadCase("meera");
 }
