@@ -49,7 +49,7 @@ module.exports = async (req, res) => {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent`, {
           method: "POST",
           headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1500, responseMimeType: "application/json" } }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 4096, responseMimeType: "application/json" } }),
         });
         if (r.ok) {
           const j = await r.json();
@@ -69,16 +69,16 @@ module.exports = async (req, res) => {
         headers: { "x-api-key": aKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({ model: MODEL, max_tokens: 900, messages: [{ role: "user", content: prompt }] }),
       });
-      if (!r.ok) return res.status(502).json({ error: "upstream " + r.status });
+      if (!r.ok) return res.status(502).json({ error: "upstream", detail: "anthropic " + r.status });
       const j = await r.json();
       text = (j.content || []).map(c => c.text || "").join("");
     }
     const m = text.match(/\{[\s\S]*\}/);
-    if (!m) return res.status(502).json({ error: "no json" });
-    const out = JSON.parse(m[0]);
-    if (!Array.isArray(out.steps)) return res.status(502).json({ error: "bad shape" });
+    if (!m) return res.status(502).json({ error: "no json", detail: "no json in reply: " + String(text).slice(0, 120) });
+    let out; try { out = JSON.parse(m[0]); } catch (pe) { return res.status(502).json({ error: "bad json", detail: "parse failed, reply cut off? len " + text.length + ": " + String(text).slice(-80) }); }
+    if (!Array.isArray(out.steps)) return res.status(502).json({ error: "bad shape", detail: "no steps array" });
     return res.status(200).json(out);
   } catch (e) {
-    return res.status(502).json({ error: "failed" });
+    return res.status(502).json({ error: "failed", detail: String(e && e.message || e).slice(0, 160) });
   }
 };
