@@ -84,6 +84,7 @@ textarea{min-height:84px;resize:vertical}
 @keyframes sp{to{transform:rotate(360deg)}}
 details{font-size:14px;color:var(--mute)}
 details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;background:var(--panel);padding:10px;border-radius:8px;max-height:220px;overflow:auto}
+#remarks .chip{border-radius:10px;font-size:14px;text-align:left;line-height:1.35;padding:8px 12px;min-height:0}
 </style>
 </head>
 <body>
@@ -96,16 +97,18 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;backgro
 <section class="in" aria-label="Inputs">
   <div class="intro">
     <h1>Fix your PF claim before it bounces</h1>
-    <p>Check your records against what EPFO needs. If a claim already came back, find out why and what to fix first.</p>
+    <p>Claim came back? Upload or paste the reason and get a plain-language plan. About to file? Check your records first.</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="c0"><h2>What happened?</h2><div class="tabs" role="group" aria-label="Mode"><button id="m-ret" aria-pressed="true">My claim came back</button><button id="m-pre" aria-pressed="false">Before I file</button></div></div>
+
+  <div class="card" id="c1" hidden>
     <h2><span class="n">1</span>Start with a demo case</h2>
     <div class="cases" id="cases"></div>
     <p class="note" style="margin-top:8px">All people, numbers and records here are fictional. Edit any field below.</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="c2" hidden>
     <h2><span class="n">2</span>Your records</h2>
     <label for="claimType">What are you claiming?</label>
     <select id="claimType"><option value="final">Full PF withdrawal after leaving a job</option><option value="partial">Part withdrawal (advance)</option><option value="transfer">Transfer to new employer</option></select>
@@ -126,19 +129,23 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;backgro
     <div class="chips" id="flags" role="group" aria-label="Status flags"></div>
   </div>
 
-  <div class="card">
-    <h2><span class="n">3</span>Where are you?</h2>
-    <div class="tabs" role="group" aria-label="Mode"><button id="m-pre" aria-pressed="true">Before I file</button><button id="m-ret" aria-pressed="false">My claim came back</button></div>
-    <div id="retBox" hidden>
+  <div class="card" id="c3">
+    <h2>Your returned claim</h2>
+    
+    <div id="retBox">
       <label for="remark">What did the status or SMS say? (paste, Hindi or English)</label>
-      <textarea id="remark" placeholder="e.g. Claim returned: KYC mismatch, name differs between UAN and Aadhaar"></textarea>
-      <div class="chips" id="remarks" style="margin-top:8px"></div>
+      <textarea id="remark" placeholder="Paste the remark from Track Claim Status or the SMS. Leave empty if no reason was shown."></textarea>
       <div style="margin-top:10px">
         <button class="btn" id="shotBtn" type="button">Or upload a screenshot of the status</button>
         <input type="file" id="shot" accept="image/png,image/jpeg,image/webp" hidden>
         <div id="shotNote" style="font-size:14px;margin-top:6px;color:var(--mute,#5a6068)">Hide your UAN, name and bank details before uploading. The image is read once and not stored.</div>
       </div>
-      <label for="claimDate">Date you filed the claim</label><input type="date" id="claimDate">
+      <label style="margin-top:14px">Or try a real example remark</label>
+      <div class="chips" id="remarks" style="margin-top:6px"></div>
+      <label for="rType">What did you apply for?</label>
+      <select id="rType"><option value="">Not sure</option><option value="final">Full PF withdrawal (Form 19)</option><option value="partial">Part withdrawal or advance (Form 31)</option><option value="transfer">Transfer to a new employer</option><option value="pension">Pension (Form 10C)</option></select>
+      <label for="rExit">Your last working day (optional)</label><input type="date" id="rExit">
+      <label for="claimDate">Date you filed the claim (optional)</label><input type="date" id="claimDate">
     </div>
   </div>
 
@@ -164,15 +171,15 @@ const CASES=[
  {id:"arjun",name:"Arjun, 34",sub:"Too soon, PAN missing",claimType:"final",nA:"Arjun Rao",nU:"Arjun Rao",nB:"ARJUN RAO",dA:"1991-09-03",dU:"1991-09-03",exitD:ago(31),svc:3,on:["uan","aad","mob","bank","ifsc","exit"],mode:"pre",remark:"",claimDate:ago(0)},
  {id:"ready",name:"Priya, 41",sub:"Everything matches",claimType:"final",nA:"Priya Sharma",nU:"Priya Sharma",nB:"PRIYA SHARMA",dA:"1985-01-20",dU:"1985-01-20",exitD:ago(400),svc:6,on:["uan","aad","mob","bank","ifsc","pan","exit"],mode:"pre",remark:"",claimDate:ago(0)}
 ];
-const REMARKS=["KYC not approved","Date of birth mismatch","Bank account details do not match","Date of exit not updated by employer","Claim rejected: ineligible for this withdrawal"];
+const REMARKS=["Claim Rejected Member's Date of Exit EPF is less than 12 months, and the Reason for Exit is neither permanent disablement nor retirement.","Claim Rejected DATE OF EXIT IS UPDATED PLEASE APPLY FOR WITHDRAWAL OR TRANSFER","Member is not an EPS member but EPS contribution deducted, please give clarification letter.","Past accumulation requires verification for correctness. Employment records of the establishment are awaited.","N/A"];
 const st={on:new Set(),mode:"pre",lang:"en",ev:[],last:null,caseId:null};
 const log=(e,d)=>{st.ev.push({t:new Date().toLocaleTimeString(),event:e,...d});$("#log").textContent=st.ev.map(x=>JSON.stringify(x)).join("\n")};
 
 function renderCases(){$("#cases").innerHTML=CASES.map(c=>`<button class="case" data-id="${c.id}" aria-pressed="${st.caseId===c.id}"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></button>`).join("");document.querySelectorAll(".case").forEach(b=>b.onclick=()=>loadCase(b.dataset.id))}
 function renderFlags(){$("#flags").innerHTML=FLAGS.map(([k,t])=>`<button class="chip" data-k="${k}" aria-pressed="${st.on.has(k)}">${esc(t)}</button>`).join("");document.querySelectorAll("#flags .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k;st.on.has(k)?st.on.delete(k):st.on.add(k);renderFlags()})}
 function renderRemarks(){$("#remarks").innerHTML=REMARKS.map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("");document.querySelectorAll("#remarks .chip").forEach(b=>b.onclick=()=>{$("#remark").value=b.dataset.r})}
-function setMode(m){st.mode=m;$("#m-pre").setAttribute("aria-pressed",m==="pre");$("#m-ret").setAttribute("aria-pressed",m==="ret");$("#retBox").hidden=m!=="ret"}
-function loadCase(id){const c=CASES.find(x=>x.id===id);st.caseId=id;$("#claimType").value=c.claimType;$("#nA").value=c.nA;$("#nU").value=c.nU;$("#nB").value=c.nB;$("#dA").value=c.dA;$("#dU").value=c.dU;$("#exitD").value=c.exitD;$("#svc").value=c.svc;st.on=new Set(c.on);$("#remark").value=c.remark;$("#claimDate").value=c.claimDate;setMode(c.mode);renderCases();renderFlags();log("case_loaded",{case:id})}
+function setMode(m){st.mode=m;$("#m-pre").setAttribute("aria-pressed",m==="pre");$("#m-ret").setAttribute("aria-pressed",m==="ret");$("#c1").hidden=m!=="pre";$("#c2").hidden=m!=="pre";$("#c3").hidden=m!=="ret";$("#go").textContent=m==="ret"?"Explain my rejection":"Check my claim";st.last=null;const e=document.querySelector("#result .empty");if(e)e.innerHTML=m==="ret"?"Paste or upload the rejection reason, then tap <b>Explain my rejection</b>.":"Pick a demo case and tap <b>Check my claim</b>."}
+function loadCase(id){const c=CASES.find(x=>x.id===id);st.caseId=id;$("#claimType").value=c.claimType;$("#nA").value=c.nA;$("#nU").value=c.nU;$("#nB").value=c.nB;$("#dA").value=c.dA;$("#dU").value=c.dU;$("#exitD").value=c.exitD;$("#svc").value=c.svc;st.on=new Set(c.on);$("#remark").value=c.remark;$("#claimDate").value=c.claimDate;setMode("pre");renderCases();renderFlags();log("case_loaded",{case:id})}
 
 // ---------- deterministic rule engine: the AI may explain and order, never drop a failed check ----------
 const norm=s=>String(s||"").toLowerCase().replace(/[^a-z\s]/g," ").replace(/\s+/g," ").trim();
@@ -279,7 +286,112 @@ Attached: claim acknowledgement, KYC screenshots, remark screenshot.
 [NAME], [MOBILE]`;
 }
 
+// ---------- returned-claim flow: the remark leads, no personal records needed ----------
+const RC=[
+ ["blank",t=>!t||/^\s*(n\/?a|na|none|nil|not available|-+)\s*$/i.test(t)],
+ ["wait",t=>/less than (12|2|two|twelve) months|waiting period|continuous(ly)? unemploy/i.test(t)],
+ ["form",t=>/apply for (withdrawal|transfer)|wrong (claim|form)|not eligible for (this|the)|ineligible/i.test(t)],
+ ["eps",t=>/\beps\b|pension|form[\s-]*10c|\b3a\b/i.test(t)],
+ ["verify",t=>/awaited|establishment|verification for correctness|past accumulation|employment records/i.test(t)],
+ ["exit",t=>/(date of exit|exit date)[^.]*\b(not (updated|marked|available|present|entered)|missing|blank|pending)/i.test(t)],
+ ["name",t=>/name/i.test(t)],["dob",t=>/date of birth|\bdob\b/i.test(t)],["bank",t=>/bank|ifsc|account/i.test(t)],
+ ["kyc",t=>/kyc|aadhaar|aadhar|\bpan\b/i.test(t)],["multi",t=>/overlap|multiple uan|duplicate uan|already (a )?member/i.test(t)]
+];
+const RORDER=["blank","wait","form","eps","verify","exit","name","dob","bank","kyc","multi"];
+const CG={
+ blank:{t:"No reason shown",mean:"The portal gave no reason. That can happen when the field office rejects without a remark, or the system misfires. It does not tell you anything about your records.",
+  do:[["Open Track Claim Status and read the Remarks column again, and check the SMS EPFO sent.","you"],["Check on the member portal that KYC (Aadhaar, PAN, bank) shows verified and your exit date is marked.","you"],["If everything looks right, refile once. If it is rejected again with no reason, raise a grievance on EPFiGMS asking for the written reason.","you"]],
+  docs:["Screenshot of the claim status page","Screenshot of your KYC page"],refile:"Refile once after checking your KYC and exit date. Do not keep refiling blindly."},
+ wait:{t:"Waiting period or exit reason",mean:"The portal thinks you left the job too recently for a full withdrawal, and the exit reason on record is not retirement or permanent disability. The scheme text still shows a 12 month wait. A cut to 2 months was approved on 19 Nov 2026 but reportedly is not notified yet.",
+  do:[["Check that your last working day on the portal is correct (Manage, then Mark Exit).","you"],["If you have not waited long enough, do not refile a full withdrawal yet. A part withdrawal may be possible, so check what the portal offers you.","you"],["Confirm the current waiting period on the EPFO member portal before you refile.","none"]],
+  docs:["Relieving letter showing your last working day"],refile:"Wait until you meet the waiting period, then file again. Refiling a full withdrawal earlier is likely to be rejected the same way."},
+ form:{t:"Wrong claim type",mean:"The claim type you chose does not fit your situation. For example, after your exit date is recorded, the portal may ask you to apply for a withdrawal or transfer instead of an advance.",
+  do:[["Pick the claim that matches what you want: full withdrawal, part withdrawal, or transfer.","you"],["Check on the portal which claim types are offered to you. It shows only what you are eligible for.","you"],["File a fresh claim of the right type.","you"]],
+  docs:["Screenshot of the rejected claim status"],refile:"Refile now, with the correct claim type."},
+ eps:{t:"Pension (EPS) records do not match",mean:"Your pension records are inconsistent. For example, you are marked as an EPS member but no EPS was deducted, or it was deducted on wages above the limit, or earlier service was not linked. Only the employer can correct the contribution records.",
+  do:[["Ask the employer concerned for a clarification letter and a revised Form 3A showing the PF and EPS contributions.","employer"],["Ask the employer to file a Joint Declaration with you to correct the EPS joining details, if the portal needs one.","employer"],["If the employer does not respond, raise a grievance on EPFiGMS with the documents attached.","you"],["Refile after the correction shows in your passbook.","you"]],
+  docs:["Clarification letter from the employer","Revised Form 3A","Joint Declaration (signed by you and the employer)","EPF passbook screenshots","Payslips for the affected months"],refile:"Wait until the corrected EPS details show in your passbook, then refile. Refiling earlier is likely to fail again."},
+ verify:{t:"Employer records awaited",mean:"EPFO cannot verify your past balance until the employer's wage and contribution records are in. The delay is usually on the employer or field office side, not in your details.",
+  do:[["Ask your former employer's HR or PF desk to submit the pending records and to confirm in writing when they have.","employer"],["Raise a grievance on EPFiGMS quoting the remark and asking for the specific record that is pending.","you"],["Track the claim status and refile only after EPFO confirms the records are updated.","you"]],
+  docs:["Screenshot of the remark","Email to your employer asking for the records","EPF passbook"],refile:"Wait for the employer to submit the records, then refile or ask EPFO to reprocess."},
+ exit:{t:"Exit date not recorded",mean:"Your last working day is not marked on your EPFO record, so a full withdrawal cannot be processed.",
+  do:[["Mark your last working day yourself on the portal (Manage, then Mark Exit).","you"],["If the portal does not allow it, ask the employer to update it.","employer"],["Refile after the date shows on your profile.","you"]],
+  docs:["Relieving letter showing your last working day"],refile:"Refile once the exit date shows."},
+ name:{t:"Name mismatch",mean:"Your name in the EPFO record differs from your Aadhaar or bank record.",
+  do:[["Correct the name by Joint Declaration on the member portal, or have your bank correct its record, so all three match.","you"],["Refile after the correction shows on your profile.","you"]],
+  docs:["Aadhaar copy","Joint Declaration if needed"],refile:"Refile after the corrected name shows."},
+ dob:{t:"Date of birth mismatch",mean:"Your date of birth in the EPFO record differs from your Aadhaar.",
+  do:[["File a Joint Declaration to correct the date of birth, with a supporting document.","you"],["Refile after the correction shows.","you"]],
+  docs:["Aadhaar copy","Birth proof","Joint Declaration"],refile:"Refile after the corrected date shows."},
+ bank:{t:"Bank details problem",mean:"The bank account or IFSC on your record is wrong, or the account name does not match.",
+  do:[["Update and verify your bank details under Manage, then KYC. Check the IFSC, as bank mergers change it.","you"],["Ask your bank to correct the account name if it differs from your EPFO name.","bank"],["Refile after the bank details show as verified.","you"]],
+  docs:["Cancelled cheque or passbook first page"],refile:"Refile after the bank shows as verified."},
+ kyc:{t:"KYC not verified",mean:"One of Aadhaar, PAN or the linked mobile is missing or unapproved on your UAN.",
+  do:[["Open Manage, then KYC, and add or verify Aadhaar, PAN and bank.","you"],["If the status says pending approval, ask the employer to approve it.","employer"],["Refile after all items show verified.","you"]],
+  docs:["Aadhaar","PAN"],refile:"Refile after KYC shows verified."},
+ multi:{t:"Service overlap or multiple UANs",mean:"Your records show overlapping service or more than one account, which blocks claims until they are merged.",
+  do:[["Merge or transfer the old accounts into one UAN.","you"],["Ask the employers concerned to correct overlapping dates of joining and exit.","employer"]],
+  docs:["Joining and relieving letters","Both account numbers"],refile:"Refile after the accounts are merged."}
+};
+function rescueCauses(t){const out=[];RC.forEach(([id,f])=>{if(f(t)&&!out.includes(id))out.push(id)});
+  if(out.includes("blank"))return["blank"];
+  if(out.includes("wait")&&out.includes("exit"))out.splice(out.indexOf("exit"),1);
+  return RORDER.filter(x=>out.includes(x))}
+function rescueFallback(causes){
+  const ids=causes.length?causes:["blank"];const g=CG[ids[0]];
+  const steps=[],docs=[];ids.forEach(id=>{(CG[id].do||[]).forEach(([d,w])=>{if(!steps.some(x=>x.do===d))steps.push({do:d,who:w})});(CG[id].docs||[]).forEach(d=>{if(!docs.includes(d))docs.push(d)})});
+  const extra=ids.length>1?" The remark also points to: "+ids.slice(1).map(i=>CG[i].t.toLowerCase()).join(", ")+".":"";
+  return{headline:g.t,meaning:g.mean+extra,steps:steps.slice(0,6),docs:docs.slice(0,6),refile:g.refile,grievance:""};
+}
+function rescueGrievance(remark){
+return `To: Regional PF Commissioner (via EPFiGMS)
+Subject: Claim returned - UAN [UAN], Claim ID [CLAIM ID]
+
+My EPF claim filed on [DATE FILED] was returned with this remark: "${remark||"no reason shown"}".
+
+Please state the specific record or document that needs correction, and reprocess the claim once it is corrected. If the correction has to come from my employer, please tell me exactly what they must submit.
+
+[NAME], [MOBILE]`}
+async function aiRescue(q,causes){
+  const guidance=causes.map(id=>({id,meaning:CG[id].mean,steps:CG[id].do.map(x=>x[0]),documents:CG[id].docs,refile:CG[id].refile}));
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+  try{
+    const res=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rescue:{remark:q.remark,claimType:q.claimType,exitD:q.exitD,claimDate:q.claimDate,causes,guidance},lang:st.lang}),signal:ctl.signal});
+    if(!res.ok){let d="";try{d=(await res.json()).detail||""}catch(_){}throw new Error("api "+res.status+(d?": "+d:""))}
+    const out=await res.json();if(!out||!Array.isArray(out.steps)||!out.steps.length)throw new Error("bad");return out;
+  }finally{clearTimeout(t)}
+}
+async function rescueRun(){
+  const q={remark:$("#remark").value.trim(),claimType:$("#rType").value,exitD:$("#rExit").value,claimDate:$("#claimDate").value};
+  const go=$("#go");go.disabled=true;
+  $("#result").innerHTML=`<div class="load"><div class="spin"></div><span>Reading your rejection reason…</span></div>`;
+  const causes=rescueCauses(q.remark);log("remark_parsed",{causes});
+  const fb=rescueFallback(causes);let ai=null,note="";
+  try{ai=await aiRescue(q,causes)}catch(e){note=(st.lang==="hi"?"AI उपलब्ध नहीं है, सामान्य मार्गदर्शन दिखाया गया। ":"AI response failed, showing general guidance. ")+"("+esc(String(e.message||e)).slice(0,120)+")"}
+  const plan=ai?{headline:ai.headline||fb.headline,meaning:ai.meaning||fb.meaning,steps:ai.steps.slice(0,7),docs:Array.isArray(ai.docs)?ai.docs.slice(0,7):fb.docs,refile:ai.refile||fb.refile,grievance:ai.grievance||""}:fb;
+  if(!plan.grievance)plan.grievance=rescueGrievance(q.remark);
+  st.last={rescue:true};log("plan_shown",{rescue:true,causes,ai:!!ai,lang:st.lang});
+  drawRescue(plan,causes,q,ai?"":note);go.disabled=false;
+}
+function drawRescue(plan,causes,q,note){
+  const hi=st.lang==="hi";$("#result").style.setProperty("--v","var(--care)");
+  const tl=timeline(q.claimDate);
+  const whoTxt=w=>w==="none"||!w?"":(hi?({you:"आप",bank:"आपका बैंक",employer:"नियोक्ता",epfo:"EPFO"}[w]||w):(WHO[w]||w));
+  $("#result").innerHTML=`<div class="lab-in">
+    <div class="badge">${esc(hi?"आपकी रिजेक्शन, समझाई गई":"Your rejection, explained")}</div>
+    <div class="pair">${esc(plan.headline||"")}</div>
+    <p style="margin:10px 0 0">${esc(plan.meaning||"")}</p>
+    <div class="sec"><h3>${hi?"इस क्रम में करें":"Do this, in order"}</h3><ol>${plan.steps.map(s=>`<li>${esc(s.do)}${whoTxt(s.who)?`<span class="who">${esc(whoTxt(s.who))}</span>`:""}</li>`).join("")}</ol></div>
+    ${plan.docs&&plan.docs.length?`<div class="sec"><h3>${hi?"ये इकट्ठा करें":"Collect these"}</h3><ul style="margin:0;padding-left:20px">${plan.docs.map(d=>`<li>${esc(d)}</li>`).join("")}</ul></div>`:""}
+    ${plan.refile?`<div class="sec"><h3>${hi?"अभी दोबारा फाइल करें या रुकें?":"Refile now or wait?"}</h3><p style="margin:0">${esc(plan.refile)}</p></div>`:""}
+    ${tl.length?`<div class="sec"><h3>${hi?"अटके तो":"If it stays stuck"}</h3><ul class="tl">${tl.map(x=>`<li><b>${esc(x.t)}</b>${esc(x.x)}</li>`).join("")}</ul></div>`:""}
+    <div class="sec msg"><h3>${hi?"शिकायत का मसौदा":"Draft grievance"}</h3><textarea id="gr" aria-label="Draft grievance">${esc(plan.grievance)}</textarea><div class="row"><button class="btn pri" id="copy">Copy</button></div></div>
+    <p class="src">${esc(hi?HI.foot:"General guidance from EPFO FAQs and public guides, not an official EPFO ruling. Likely causes only. Confirm on the EPFO member portal.")} ${esc(note)}</p></div>`;
+  const c=$("#copy");if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText($("#gr").value);c.textContent="Copied";log("grievance_copied",{})}catch(e){$("#gr").select();c.textContent="Select and copy"}};
+}
+
 async function run(){
+  if(st.mode==="ret")return rescueRun();
   const rec={claimType:$("#claimType").value,nA:$("#nA").value.trim(),nU:$("#nU").value.trim(),nB:$("#nB").value.trim(),dA:$("#dA").value,dU:$("#dU").value,exitD:$("#exitD").value,svc:parseFloat($("#svc").value||"0"),on:st.on};
   const remark=st.mode==="ret"?$("#remark").value.trim():"";const claimDate=st.mode==="ret"?$("#claimDate").value:"";
   const go=$("#go");go.disabled=true;
@@ -321,7 +433,7 @@ $("#m-pre").onclick=()=>setMode("pre");$("#m-ret").onclick=()=>setMode("ret");
 $("#l-en").onclick=()=>{st.lang="en";$("#l-en").setAttribute("aria-pressed",true);$("#l-hi").setAttribute("aria-pressed",false);if(st.last)run()};
 $("#l-hi").onclick=()=>{st.lang="hi";$("#l-hi").setAttribute("aria-pressed",true);$("#l-en").setAttribute("aria-pressed",false);if(st.last)run()};
 $("#go").onclick=run;
-renderRemarks();loadCase("meera");
+renderRemarks();loadCase("meera");setMode("ret");$("#remark").value="";$("#claimDate").value="";
 
 function shrink(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const m=1400,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.82).split(",")[1])};im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error("could not open the image"))};im.src=u})}
 $("#shotBtn").onclick=()=>$("#shot").click();
