@@ -108,6 +108,14 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;backgro
     <p class="note" style="margin-top:8px">All people, numbers and records here are fictional. Edit any field below.</p>
   </div>
 
+  <div class="card" id="c1b" hidden>
+    <h2>Fill from screenshots</h2>
+    <p class="note" style="margin:0 0 8px">Upload up to 3 screenshots: your EPFO profile, your Aadhaar and your bank account page. I read the name, date of birth and exit date from each and fill the records below, so you do not type them. Hide numbers (UAN, Aadhaar, account, phone) first. Images are read once and not stored.</p>
+    <button class="btn" id="profBtn" type="button">Add screenshots</button>
+    <input type="file" id="prof" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <div id="profNote" style="font-size:14px;margin-top:6px;color:var(--mute,#5a6068)"></div>
+  </div>
+
   <div class="card" id="c2" hidden>
     <h2><span class="n">2</span>Your records</h2>
     <label for="claimType">What are you claiming?</label>
@@ -178,7 +186,7 @@ const log=(e,d)=>{st.ev.push({t:new Date().toLocaleTimeString(),event:e,...d});$
 function renderCases(){$("#cases").innerHTML=CASES.map(c=>`<button class="case" data-id="${c.id}" aria-pressed="${st.caseId===c.id}"><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></button>`).join("");document.querySelectorAll(".case").forEach(b=>b.onclick=()=>loadCase(b.dataset.id))}
 function renderFlags(){$("#flags").innerHTML=FLAGS.map(([k,t])=>`<button class="chip" data-k="${k}" aria-pressed="${st.on.has(k)}">${esc(t)}</button>`).join("");document.querySelectorAll("#flags .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k;st.on.has(k)?st.on.delete(k):st.on.add(k);renderFlags()})}
 function renderRemarks(){$("#remarks").innerHTML=REMARKS.map(r=>`<button class="chip" data-r="${esc(r)}">${esc(r)}</button>`).join("");document.querySelectorAll("#remarks .chip").forEach(b=>b.onclick=()=>{$("#remark").value=b.dataset.r})}
-function setMode(m){st.mode=m;$("#m-pre").setAttribute("aria-pressed",m==="pre");$("#m-ret").setAttribute("aria-pressed",m==="ret");$("#c1").hidden=m!=="pre";$("#c2").hidden=m!=="pre";$("#c3").hidden=m!=="ret";$("#go").textContent=m==="ret"?"Explain my rejection":"Check my claim";st.last=null;const e=document.querySelector("#result .empty");if(e)e.innerHTML=m==="ret"?"Paste or upload the rejection reason, then tap <b>Explain my rejection</b>.":"Pick a demo case and tap <b>Check my claim</b>."}
+function setMode(m){st.mode=m;$("#m-pre").setAttribute("aria-pressed",m==="pre");$("#m-ret").setAttribute("aria-pressed",m==="ret");$("#c1").hidden=m!=="pre";$("#c2").hidden=m!=="pre";$("#c1b").hidden=m!=="pre";$("#c3").hidden=m!=="ret";$("#go").textContent=m==="ret"?"Explain my rejection":"Check my claim";st.last=null;const e=document.querySelector("#result .empty");if(e)e.innerHTML=m==="ret"?"Paste or upload the rejection reason, then tap <b>Explain my rejection</b>.":"Pick a demo case and tap <b>Check my claim</b>."}
 function loadCase(id){const c=CASES.find(x=>x.id===id);st.caseId=id;$("#claimType").value=c.claimType;$("#nA").value=c.nA;$("#nU").value=c.nU;$("#nB").value=c.nB;$("#dA").value=c.dA;$("#dU").value=c.dU;$("#exitD").value=c.exitD;$("#svc").value=c.svc;st.on=new Set(c.on);$("#remark").value=c.remark;$("#claimDate").value=c.claimDate;setMode("pre");renderCases();renderFlags();log("case_loaded",{case:id})}
 
 // ---------- deterministic rule engine: the AI may explain and order, never drop a failed check ----------
@@ -450,6 +458,31 @@ $("#shot").onchange=async e=>{
     else{$("#remark").value=j.remark;note.textContent="Read from your screenshot"+(j.form?" ("+j.form+")":"")+". Please check the text above and fix anything that looks wrong, then run the check.";log("shot_read",{ok:true})}
   }catch(err){note.textContent="Could not read the screenshot ("+String(err.message||err).slice(0,100)+"). You can paste the text instead."}
   finally{$("#shotBtn").disabled=false;e.target.value=""}
+};
+
+$("#profBtn").onclick=()=>$("#prof").click();
+$("#prof").onchange=async e=>{
+  const fs=[...(e.target.files||[])].slice(0,3);if(!fs.length)return;
+  const note=$("#profNote");$("#profBtn").disabled=true;
+  ["nA","nU","nB","dA","dU","exitD"].forEach(k=>{$("#"+k).value=""});st.caseId=null;renderCases();
+  const got=[],miss=[];
+  for(let i=0;i<fs.length;i++){
+    note.textContent="Reading screenshot "+(i+1)+" of "+fs.length+"...";
+    try{
+      const data=await shrink(fs[i]);
+      const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);
+      const res=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({profile:true,image:{mime:"image/jpeg",data}}),signal:ctl.signal});clearTimeout(t);
+      const j=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(j.detail||("api "+res.status));
+      if(j.kind==="epfo"){if(j.name)$("#nU").value=j.name;if(j.dob)$("#dU").value=j.dob;if(j.exit)$("#exitD").value=j.exit;got.push("EPFO profile")}
+      else if(j.kind==="aadhaar"||j.kind==="pan"){if(j.name&&!$("#nA").value)$("#nA").value=j.name;if(j.dob&&!$("#dA").value)$("#dA").value=j.dob;got.push(j.kind==="pan"?"PAN":"Aadhaar")}
+      else if(j.kind==="bank"){if(j.name)$("#nB").value=j.name;got.push("bank account")}
+      else miss.push("screenshot "+(i+1)+" was not one of those pages");
+    }catch(err){miss.push("screenshot "+(i+1)+" could not be read ("+String(err.message||err).slice(0,60)+")")}
+  }
+  note.textContent=(got.length?"Read: "+got.join(", ")+". ":"")+(miss.length?miss.join("; ")+". ":"")+"Check the fields below, fix anything wrong, then tap Check my claim.";
+  log("profile_read",{n:got.length});
+  $("#profBtn").disabled=false;e.target.value="";
 };
 }
 </script>
