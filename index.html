@@ -133,6 +133,11 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;backgro
       <label for="remark">What did the status or SMS say? (paste, Hindi or English)</label>
       <textarea id="remark" placeholder="e.g. Claim returned: KYC mismatch, name differs between UAN and Aadhaar"></textarea>
       <div class="chips" id="remarks" style="margin-top:8px"></div>
+      <div style="margin-top:10px">
+        <button class="btn" id="shotBtn" type="button">Or upload a screenshot of the status</button>
+        <input type="file" id="shot" accept="image/png,image/jpeg,image/webp" hidden>
+        <div id="shotNote" style="font-size:14px;margin-top:6px;color:var(--mute,#5a6068)">Hide your UAN, name and bank details before uploading. The image is read once and not stored.</div>
+      </div>
       <label for="claimDate">Date you filed the claim</label><input type="date" id="claimDate">
     </div>
   </div>
@@ -317,6 +322,23 @@ $("#l-en").onclick=()=>{st.lang="en";$("#l-en").setAttribute("aria-pressed",true
 $("#l-hi").onclick=()=>{st.lang="hi";$("#l-hi").setAttribute("aria-pressed",true);$("#l-en").setAttribute("aria-pressed",false);if(st.last)run()};
 $("#go").onclick=run;
 renderRemarks();loadCase("meera");
+
+function shrink(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const m=1400,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.82).split(",")[1])};im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error("could not open the image"))};im.src=u})}
+$("#shotBtn").onclick=()=>$("#shot").click();
+$("#shot").onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const note=$("#shotNote");note.textContent="Reading the screenshot...";$("#shotBtn").disabled=true;
+  try{
+    const data=await shrink(f);
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);
+    const res=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({read:true,image:{mime:"image/jpeg",data}}),signal:ctl.signal});clearTimeout(t);
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(j.detail||("api "+res.status));
+    if(!j.found){note.textContent="I could not find a claim remark in that image. Paste the text instead, or try a clearer screenshot.";}
+    else{$("#remark").value=j.remark;note.textContent="Read from your screenshot"+(j.form?" ("+j.form+")":"")+". Please check the text above and fix anything that looks wrong, then run the check.";log("shot_read",{ok:true})}
+  }catch(err){note.textContent="Could not read the screenshot ("+String(err.message||err).slice(0,100)+"). You can paste the text instead."}
+  finally{$("#shotBtn").disabled=false;e.target.value=""}
+};
 }
 </script>
 </body>
