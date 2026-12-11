@@ -71,6 +71,26 @@ async function readImage(res, gKey, img) {
 }
 
 const dstr = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+async function readProfile(res, gKey, img) {
+  const mime = String(img && img.mime || "");
+  const data = String(img && img.data || "");
+  if (!/^image\/(jpeg|png|webp)$/.test(mime) || !data || data.length > 3_500_000) return res.status(400).json({ error: "bad image", detail: "use a JPG, PNG or WebP under about 2.5 MB" });
+  if (!gKey) return res.status(500).json({ error: "not configured", detail: "image reading needs GEMINI_API_KEY" });
+  const prompt = `This is a screenshot of one record used for an Indian EPFO (provident fund) claim: an EPFO member portal profile or passbook page, an Aadhaar card or app page, a bank passbook or bank app account page, or a PAN card. Decide which it is and copy only these fields exactly as shown: the holder's full name, the date of birth, and (only on an EPFO page) the date of exit from the last employer. Never output a UAN, Aadhaar number, PAN number, bank account number, phone number or address. Return JSON only: {"kind":"epfo"|"aadhaar"|"bank"|"pan"|"other","name":"<name or empty>","dob":"<YYYY-MM-DD or empty>","exit":"<YYYY-MM-DD or empty>"}. Use an empty string for anything not visible. Convert dates like 12/04/1996 to 1996-04-12 using day/month/year order.`;
+  try {
+    const out = await geminiCall(gKey, [{ inlineData: { mimeType: mime, data } }, { text: prompt }], 512);
+    if (out.error) return res.status(502).json({ error: "upstream", detail: out.error });
+    const m = out.text.match(/\{[\s\S]*\}/);
+    if (!m) return res.status(502).json({ error: "no json", detail: "could not read the image" });
+    let j; try { j = JSON.parse(m[0]); } catch { return res.status(502).json({ error: "bad json", detail: "reply cut off" }); }
+    const kind = ["epfo", "aadhaar", "bank", "pan", "other"].includes(j.kind) ? j.kind : "other";
+    const name = str(j.name, 80).replace(/[0-9]/g, "").trim();
+    return res.status(200).json({ kind, name, dob: dstr(j.dob), exit: dstr(j.exit) });
+  } catch (e) {
+    return res.status(502).json({ error: "failed", detail: String(e && e.message || e).slice(0, 160) });
+  }
+}
+
 async function rescue(res, gKey, body) {
   const r0 = body.rescue || {};
   const lang = body.lang === "hi" ? "hi" : "en";
@@ -118,6 +138,7 @@ module.exports = async (req, res) => {
   if (limited(ip)) return res.status(429).json({ error: "slow down" });
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
+  if (body && typeof body === "object" && body.profile) return readProfile(res, gKey, body.image);
   if (body && typeof body === "object" && body.read) return readImage(res, gKey, body.image);
   if (body && typeof body === "object" && body.rescue) return rescue(res, gKey, body);
   if (!body || typeof body !== "object" || !body.facts) return res.status(400).json({ error: "bad request" });
